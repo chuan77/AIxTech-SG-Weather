@@ -51,7 +51,8 @@ description: "Tasks for spec 017: taxi-rain study samples on time"
 - [X] T007 [US1] Implement and export `slotTaken(csvText, slot)` in `scripts/research/taxi-rain-sample.mjs` using `runTimes` and `slotOf`. In `main()`, after the `STUDY_END` check and **before** any fetch: if the file exists and `slotTaken(readFileSync(file,'utf8'), slotOf(runAt))`, log `slot <slot> already sampled; nothing collected` and return (exit 0, no upstream calls).
 - [X] T008 [P] [US1] Update the header comments in `.github/workflows/taxi-rain-study.yml` (FR-010). Say that the primary trigger is the owner's cron-job.org job calling `workflow_dispatch` every 15 min (spec 017), that `schedule:` stays as a backup and the slot check stops duplicates, that `workflow_dispatch:` must not be removed before the study ends, and give the end-of-study steps (disable the cron job, revoke the PAT, delete this workflow). Keep the `data/vercel.json` lines from T001.
 - [X] T009 [P] [US1] Append a dated note to `.specify/assessments/sg-transport-data/decision.md` under "If needs-clarification". Say that only 7 samples were collected 2026-11-18 → 2026-11-20 because GitHub throttled the schedule, that the trigger moved to cron-job.org on 2026-11-20 (spec 017), and that missed slots will be backfilled.
-- [ ] T010 [US1] Run `npm run verify`. Open a `fix:` PR from `017-taxi-sampler-schedule` that says it supersedes PR #29, then close #29 with a link to it.
+- [x] T010 [US1] Run `npm run verify`. Open a `fix:` PR from `017-taxi-sampler-schedule` that says it supersedes PR #29, then close #29 with a link to it.
+  - Result (checked 2026-12-11): PR #33 (`fix(research): …`) merged as `cd04418`; its description says it supersedes #29, which is closed.
 
 **Checkpoint**: US1 is complete once T003 has passed and T010 has merged.
 
@@ -76,7 +77,8 @@ description: "Tasks for spec 017: taxi-rain study samples on time"
   - stops with exit 1 after **3 slots in a row** where both sources failed, so a re-run resumes;
   - logs a progress line every 10 slots.
 - [X] T013 [US2] Add a header comment to `scripts/research/taxi-rain-backfill.mjs` matching the sampler's style. It should say: research only; keyless; past-time queries verified 2026-11-20 (spec 017 research R4); backfilled rows are marked by their file, not a column; no interpolation; run locally, then push the file to `research/taxi-rain-data`.
-- [ ] T014 [US2] After PR 2 merges (T020), follow `specs/017-taxi-sampler-schedule/quickstart.md` §2: check out the data branch in a worktree under the scratchpad, run the backfill, commit `taxi-rain-backfill.csv` and push to `research/taxi-rain-data`. Run it a second time and confirm it adds 0 rows. Remove the worktree.
+- [x] T014 [US2] After PR 2 merges (T020), follow `specs/017-taxi-sampler-schedule/quickstart.md` §2: check out the data branch in a worktree under the scratchpad, run the backfill, commit `taxi-rain-backfill.csv` and push to `research/taxi-rain-data`. Run it a second time and confirm it adds 0 rows. Remove the worktree.
+  - Result (checked 2026-12-11): `taxi-rain-backfill.csv` is on `research/taxi-rain-data`, and the T021 health check counts 239 backfilled slots. The second run's 0-row result was not recorded.
 
 ---
 
@@ -101,8 +103,10 @@ description: "Tasks for spec 017: taxi-rain study samples on time"
 - [X] T017 [P] Update `specs/017-taxi-sampler-schedule/quickstart.md` §1 and §2 if the final CLI flags or file names differ from the plan.
 - [X] T018 [P] Add one line to the `scripts/research/` section of `docs/architecture.md`, if it has one, pointing to the backfill and health scripts. If it doesn't have one, skip this task, because the research scripts are not app architecture.
 - [X] T019 Run `npm run verify`. Lint, typecheck, tests and build must all pass.
-- [ ] T020 Open a `feat:` PR for US2 and US3 (it can share a branch with US1 if PR 1 is still open), with the attribution footer.
-- [ ] T021 24 h after T003, run the health command (quickstart §1) and record SC-001 (≥ 85 samples, largest gap ≤ 30 min) in `.specify/assessments/sg-transport-data/decision.md`.
+- [x] T020 Open a `feat:` PR for US2 and US3 (it can share a branch with US1 if PR 1 is still open), with the attribution footer.
+  - Result (checked 2026-12-11): US2 and US3 shipped in PR #33 with US1, so there was no separate `feat:` PR.
+- [x] T021 24 h after T003, run the health command (quickstart §1) and record SC-001 (≥ 85 samples, largest gap ≤ 30 min) in `.specify/assessments/sg-transport-data/decision.md`.
+  - Result (2026-11-22 05:15Z): passed, 96 of 96 samples, largest gap 15 minutes. Recorded in the decision file.
 
 ---
 

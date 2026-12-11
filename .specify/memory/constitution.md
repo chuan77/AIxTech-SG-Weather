@@ -1,15 +1,3 @@
-<!--
-Sync Impact Report
-- Version change: 1.5.0 → 1.6.0 (MINOR: Principle I permits a third island-wide layer)
-- Modified principles: I. Snapshot-Only Weather Data — adds air temperature and wind station
-  readings (`POST /api/temp-wind/refresh`, spec 015) on the same terms as lightning and rain
-- Added sections: none
-- Removed sections: none
-- Templates requiring updates: none (plan, spec and tasks templates reference principles generically)
-- Synced: docs/architecture.md; docs site backend/api.md, backend/temp-wind.md, frontend/map.md,
-  configuration.md
-- Follow-up TODOs: none
--->
 # Weather Starter Constitution
 
 ## Core Principles

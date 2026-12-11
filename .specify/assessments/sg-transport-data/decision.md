@@ -33,6 +33,8 @@
 - **Revisit stage**: research (run Option B, then append a "Findings" section or a `findings.md` in this folder, then re-run decide)
 - **Study boundaries** (from concept.md): no app, API, database or constitution change; nothing shown to users; a few representative spots; a simple wet-vs-dry comparison; polling every 10–15 minutes for 1–2 weeks.
 - **Collection note (2026-11-21)**: GitHub throttled the `*/15` schedule to about one run every 6–8 hours, which left only 10 samples between 2026-11-18 and 2026-11-21. Since 2026-11-21 03:48Z, the owner's cron-job.org job starts the workflow every 15 minutes, and GitHub's schedule is kept only as a backup with one row per slot (spec 017). The missed slots are recovered from the sources' past-time queries into `taxi-rain-backfill.csv` on the data branch, so the 2026-12-03 end date stands.
+- **Health check (2026-11-22 05:15Z, spec 017 T021)**: passed. 96 of 96 samples in the last 24 hours, largest gap 15 minutes, 350 of 350 slots covered since the start (111 live, 239 backfilled), no error rows.
+- **Data-quality note (2026-11-22)**: in `taxi-rain-backfill.csv`, the 12 slots from 2026-11-20T12:15Z to 15:00Z (20:15–23:00 SGT) show an island-wide `taxi_total` of 496–619, against about 3,500–3,900 in the slots either side. No rain fell during that time. It looks like a partial outage of the LTA feed, not a real drop in supply. The findings analysis MUST leave these slots out, or flag any slot with `taxi_total` < 1,500, and say that it did so.
 
 ## If go — Handoff to `/speckit-specify`
 
