@@ -122,7 +122,8 @@
 - [X] T030 Run `npm test` and `npm run build -w frontend`; both MUST pass
 - [ ] T031 Run [quickstart.md](./quickstart.md) §2, §3 rows 1 to 9 and §4 (with `LIGHTNING_FIXTURE=demo`) in the browser across every theme, in the card and full-screen views; also time a toggle (SC-002, under 1 second) and confirm SC-005: no more than one upstream request per 2-minute period
 - [X] T032 Verify the real provider's strike format when lightning next occurs (quickstart §5); if field names differ from `{ location: { latitude, longitude }, type, text, datetime }`, fix `normaliseStrikes` and add a regression test in `backend/src/lightning.test.ts`
-- [ ] T033 Before committing: remove the temporary Sync Impact Report comment from the top of `.specify/memory/constitution.md`, and confirm `RealtimeWeatherReadingsacrossSingapore/`, `.env` and `.env.local` are not staged
+- [x] T033 Before committing: remove the temporary Sync Impact Report comment from the top of `.specify/memory/constitution.md`, and confirm `RealtimeWeatherReadingsacrossSingapore/`, `.env` and `.env.local` are not staged
+  - Result (2026-12-11): the comment (by then describing the 1.6.0 amendment) is removed; none of those paths is staged.
 
 ---
 
