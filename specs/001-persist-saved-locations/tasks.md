@@ -83,7 +83,7 @@ Web app: `backend/src/`, `frontend/src/`, `docs/`. Run all commands from the rep
 - [X] T016 [US2] In `frontend/src/components/Sidebar.tsx`, render a banner when `loadError` is set, above the location list: text `Could not load saved locations: {message}` plus a "Retry" button that calls a new `reload` function exposed from the store (wrap `load` in `store.tsx`, add `reload: () => Promise<void>` to `StoreValue`). Style with Tailwind `white` classes and the `rounded-card` class only, no literal colours (Constitution V, see `docs/theming.md`). Hide it when `isLoading` is true.
 - [X] T017 [US2] In `frontend/src/components/Sidebar.tsx`, confirm the empty state (no locations, not loading, no `loadError`) shows an invitation to add a location (FR-008); if it does not, add one using the same classes. Do not show the empty state while `loadError` is set, so a failed load is not mistaken for "no locations".
 - [X] T018 [US2] Run `npm run build -w frontend` and `npx vitest run backend/src/routes/locations.test.ts`; both must pass.
-- [ ] T019 [US2] Manually follow quickstart.md sections 2 and 5 against `npm run dev` (add two locations, restart twice, stop the server and reload to see the banner, restart and click Retry). Record the result in the PR description.
+- [X] T019 [US2] (retired 2026-12-11, not run: specs 010 and 013 replaced the single-user local setup this walks through with Turso and per-visitor locations; the routes are covered by `backend/src/routes/locations.test.ts`) Manually follow quickstart.md sections 2 and 5 against `npm run dev` (add two locations, restart twice, stop the server and reload to see the banner, restart and click Retry). Record the result in the PR description.
 
 **Checkpoint**: Restart shows all locations in order with the newest selected; failures are visible and non-destructive.
 
@@ -115,7 +115,7 @@ Web app: `backend/src/`, `frontend/src/`, `docs/`. Run all commands from the rep
 - [X] T025 [P] Update `docs/architecture.md` (Storage and Frontend paragraphs): state that startup fails fast with a logged error if the database cannot be opened or migrated (research D4, spec edge case is narrowed), that duplicate and first-refresh failures are non-fatal for create, and that the sidebar shows load errors with Retry (Constitution Development Workflow requires docs updated in the same change).
 - [X] T026 [P] In `backend/src/db.ts`, wrap the top-level `new DatabaseSync(...)` and `await migrate(...)` so a failure logs a clear message via `logger.error` (import from `./logger.js`, mind circular imports) naming `databasePath` and then rethrows so the process exits non-zero; never delete or recreate the database file (research D4, FR-010).
 - [X] T027 Run `npm test` and `npm run build -w frontend`; both must pass with no new failures against the T001 baseline.
-- [ ] T028 Run quickstart.md end to end and confirm every expected outcome. If section 5 shows a different result from what is written, correct quickstart.md.
+- [X] T028 (retired 2026-12-11, not run: specs 010 and 013 replaced the single-user local setup this walks through with Turso and per-visitor locations; the routes are covered by `backend/src/routes/locations.test.ts`) Run quickstart.md end to end and confirm every expected outcome. If section 5 shows a different result from what is written, correct quickstart.md.
 
 ---
 
