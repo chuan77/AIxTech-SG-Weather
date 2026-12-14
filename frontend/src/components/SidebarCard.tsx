@@ -85,7 +85,7 @@ export function SidebarCard({ location, isHome, now }: SidebarCardProps) {
       {/* Its own 44px column behind a hairline, so a tap meant to select can't land on delete. */}
       <button
         type="button"
-        onPointerDown={(event) => pointer.down(event.pointerType)}
+        onPointerDown={(event) => pointer.down(event.pointerType, event.button)}
         onPointerCancel={pointer.cancel}
         onPointerLeave={(event) => pointer.leave(event.buttons)}
         onClick={() => remove(location.id, { viaKeyboard: pointer.takeViaKeyboard() })}

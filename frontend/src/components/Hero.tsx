@@ -213,7 +213,7 @@ export function Hero({ now }: HeroProps) {
               places are switched, and still offers Undo. Desktop cards keep their own ×. */}
           <button
             type="button"
-            onPointerDown={(event) => pointer.down(event.pointerType)}
+            onPointerDown={(event) => pointer.down(event.pointerType, event.button)}
             onPointerCancel={pointer.cancel}
             onPointerLeave={(event) => pointer.leave(event.buttons)}
             onClick={() => remove(selected.id, { viaKeyboard: pointer.takeViaKeyboard() })}

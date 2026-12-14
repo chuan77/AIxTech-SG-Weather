@@ -30,13 +30,15 @@ export function holdsOnFocus({
  * It is forgotten when a press is cancelled or dragged off the button (that press never clicks), so
  * a later Enter isn't mistaken for a pointer delete. A touch is different: the browser reports the
  * pointer leaving right after `pointerup` and before `click`, so a leave only counts while a button
- * or finger is still down (`buttons !== 0`).
+ * or finger is still down (`buttons !== 0`). A right or middle press never clicks (it opens the
+ * context menu or fires `auxclick`), so it is ignored, or a later Enter would read as a pointer.
  */
 export function createPointerTracker() {
   let pointerType: string | undefined;
   return {
-    down(type: string) {
-      pointerType = type;
+    /** `button` is the pressed button; only the primary one (0) can click, so others are ignored. */
+    down(type: string, button = 0) {
+      if (button === 0) pointerType = type;
     },
     cancel() {
       pointerType = undefined;

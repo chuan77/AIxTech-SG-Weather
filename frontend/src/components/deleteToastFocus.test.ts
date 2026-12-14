@@ -55,6 +55,22 @@ describe('createPointerTracker', () => {
     expect(tracker.takeViaKeyboard()).toBe(true);
   });
 
+  it('ignores a right or middle press, which never clicks, so a later Enter reads as keyboard', () => {
+    const tracker = createPointerTracker();
+    tracker.down('mouse', 2);
+    expect(tracker.takeViaKeyboard()).toBe(true);
+    tracker.down('mouse', 1);
+    expect(tracker.takeViaKeyboard()).toBe(true);
+  });
+
+  it('still reads a primary press (button 0, or none given for touch and pen) as a pointer delete', () => {
+    const tracker = createPointerTracker();
+    tracker.down('mouse', 0);
+    expect(tracker.takeViaKeyboard()).toBe(false);
+    tracker.down('pen');
+    expect(tracker.takeViaKeyboard()).toBe(false);
+  });
+
   it('keeps a touch whose pointer leaves after it was lifted, before the click', () => {
     const tracker = createPointerTracker();
     tracker.down('touch');
