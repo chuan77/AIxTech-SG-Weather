@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { useStore } from '../state/store';
 import { ConditionIcon } from './ConditionIcon';
+import { createPointerTracker } from './deleteToastFocus';
 import { ClockIcon, CloseIcon, HomeIcon } from './icons';
 import { formatTemperature } from './format';
 import { readingFreshness } from './freshness';
@@ -13,6 +15,7 @@ interface SidebarCardProps {
 
 export function SidebarCard({ location, isHome, now }: SidebarCardProps) {
   const { selectedId, select, remove } = useStore();
+  const [pointer] = useState(createPointerTracker);
   const isSelected = selectedId === location.id;
   const freshness = readingFreshness(location.weather.observed_at, now);
   const isStale = freshness.kind === 'stale';
@@ -82,7 +85,10 @@ export function SidebarCard({ location, isHome, now }: SidebarCardProps) {
       {/* Its own 44px column behind a hairline, so a tap meant to select can't land on delete. */}
       <button
         type="button"
-        onClick={() => remove(location.id)}
+        onPointerDown={(event) => pointer.down(event.pointerType)}
+        onPointerCancel={pointer.cancel}
+        onPointerLeave={(event) => pointer.leave(event.buttons)}
+        onClick={() => remove(location.id, { viaKeyboard: pointer.takeViaKeyboard() })}
         aria-label={`Delete ${area}`}
         title="Delete location"
         className="flex w-11 shrink-0 items-start justify-center border-l border-white/10 pt-3 text-ink-muted transition hover:bg-white/10 hover:text-white focus-visible:outline-offset-[-3px]"

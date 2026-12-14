@@ -87,6 +87,11 @@ export function serverTimingOf(error: unknown): string | null {
     : null;
 }
 
+/** True when the server answered 404: for a delete, the place is already gone (spec 019 FR-005). */
+export function isNotFound(error: unknown): boolean {
+  return error instanceof ApiRequestError && error.response?.status === 404;
+}
+
 export async function refreshLightning(): Promise<{
   observation: LightningObservation;
   serverTiming: string | null;

@@ -1,15 +1,21 @@
 import { useEffect, useRef } from 'react';
 import { useStore } from '../state/store';
+import { holdsOnFocus } from './deleteToastFocus';
 import { asSentence } from './format';
 import { CloseIcon } from './icons';
 
 /**
  * Undo window for a deleted location, and the error if the delete then fails.
  * The timer pauses while the toast is hovered or focused, so nobody is rushed (WCAG 2.2.1).
+ * The one focus that doesn't pause it is the app's own move to Undo after a mouse or tap delete:
+ * nobody is reading the toast then, and the countdown would never end. Keyboard deletes keep that
+ * pause, and so does focus the person moves themselves (spec 019).
  */
 export function DeleteToast() {
   const { pendingDelete, undoDelete, dismissDelete, holdDelete } = useStore();
   const undoRef = useRef<HTMLButtonElement>(null);
+  // True just before the app moves focus to Undo itself, so onFocus can tell it from the person's.
+  const programmaticFocusRef = useRef(false);
   const pendingId = pendingDelete?.status === 'pending' ? pendingDelete.id : null;
 
   // The delete button that had focus is gone with its location; hand focus to Undo
@@ -17,7 +23,11 @@ export function DeleteToast() {
   useEffect(() => {
     if (pendingId === null) return;
     const active = document.activeElement;
-    if (!active || active === document.body) undoRef.current?.focus();
+    if (!active || active === document.body) {
+      programmaticFocusRef.current = true;
+      undoRef.current?.focus();
+      programmaticFocusRef.current = false;
+    }
   }, [pendingId]);
 
   const failed = pendingDelete?.status === 'failed';
@@ -32,7 +42,15 @@ export function DeleteToast() {
         <div
           onPointerEnter={() => holdDelete(true)}
           onPointerLeave={() => holdDelete(false)}
-          onFocus={() => holdDelete(true)}
+          onFocus={() => {
+            if (
+              holdsOnFocus({
+                programmatic: programmaticFocusRef.current,
+                viaKeyboard: pendingDelete.viaKeyboard,
+              })
+            )
+              holdDelete(true);
+          }}
           onBlur={(event) => {
             if (!event.currentTarget.contains(event.relatedTarget)) holdDelete(false);
           }}

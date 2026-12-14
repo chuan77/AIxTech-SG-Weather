@@ -12,6 +12,7 @@ import {
   createLocation,
   deleteLocation,
   deleteLocationOnUnload,
+  isNotFound,
   refreshLocation,
   refreshLightning,
   refreshRain,
@@ -64,11 +65,23 @@ import type {
   ProviderProps,
   StoreValue,
 } from '../types';
+import {
+  addPending,
+  browserPendingStorage,
+  markLeft,
+  readPending,
+  removePending,
+  replayable,
+  touchPending,
+} from './pendingDeletes';
 
 const StoreContext = createContext<StoreValue | null>(null);
 
 /** How long a deleted location can be brought back before the server delete is sent. */
 export const UNDO_DELETE_MS = 6000;
+
+/** How often the page that owns a stored delete says it is still alive (spec 019 R3). */
+const HEARTBEAT_MS = 5000;
 
 function errorMessage(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
@@ -173,6 +186,12 @@ export function StoreProvider({ children }: ProviderProps) {
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
   const pendingDeleteRef = useRef<{ id: number; wasSelected: boolean } | null>(null);
   const deleteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Deletes sent to the server and not yet confirmed. Their stored entries stay until the answer
+  // comes, because a reload can cut the request off (spec 019).
+  const inFlightIdsRef = useRef<Set<number>>(new Set());
+  // Places whose delete was interrupted on an earlier visit: finished on start, and never listed.
+  const replayedIdsRef = useRef<Set<number>>(new Set());
+  const heartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [lightningEnabled, setLightningEnabled] = useState(readLightningEnabled);
   const [lightningStatus, setLightningStatus] = useState<LightningStatus>('idle');
   const [lightningObservation, setLightningObservation] = useState<LightningObservation | null>(
@@ -219,10 +238,15 @@ export function StoreProvider({ children }: ProviderProps) {
   const load = useCallback(async (): Promise<Location[]> => {
     try {
       const data = await listLocations();
-      setLocations(data.locations);
+      // A place whose delete is still owed to the server stays out of the list, even offline.
+      const shown =
+        replayedIdsRef.current.size === 0
+          ? data.locations
+          : data.locations.filter((location) => !replayedIdsRef.current.has(location.id));
+      setLocations(shown);
       setError(null);
       setLoadError(null);
-      return data.locations;
+      return shown;
     } catch (err) {
       // Keep the locations already on screen; a failed load must not look like an empty list.
       setError(err);
@@ -234,8 +258,26 @@ export function StoreProvider({ children }: ProviderProps) {
   }, []);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- load-on-mount syncs API → React state
-    load().then((next) => {
+    // Deletes a previous page started but the server never confirmed (the request sent as the page
+    // went away can be lost under the offline helper) are finished before the list is shown, and
+    // those places stay out of it whatever the answer. Entries a live tab still owns are left alone.
+    const storage = browserPendingStorage();
+    const now = Date.now();
+    const interrupted = replayable(readPending(storage, now), now);
+    for (const { id } of interrupted) replayedIdsRef.current.add(id);
+    const finished = Promise.allSettled(
+      interrupted.map(async ({ id }) => {
+        try {
+          await deleteLocation(id);
+        } catch (err) {
+          // Already gone counts as done (FR-005); a network or server error keeps the entry.
+          if (!isNotFound(err)) throw err;
+        }
+        removePending(storage, id);
+        replayedIdsRef.current.delete(id);
+      }),
+    );
+    finished.then(load).then((next) => {
       if (next.length > 0) setSelectedId((current) => current ?? next[0].id);
     });
   }, [load]);
@@ -387,6 +429,59 @@ export function StoreProvider({ children }: ProviderProps) {
     deleteTimerRef.current = null;
   }, []);
 
+  // While this page holds a stored delete (offered for Undo, or sent and not yet confirmed) it
+  // refreshes the entry every few seconds, so another tab can tell this page is still alive.
+  const ownedPendingIds = useCallback((): number[] => {
+    const ids = [...inFlightIdsRef.current];
+    if (pendingDeleteRef.current) ids.push(pendingDeleteRef.current.id);
+    return ids;
+  }, []);
+
+  const syncHeartbeat = useCallback(() => {
+    const owned = ownedPendingIds().length > 0;
+    if (owned && heartbeatRef.current === null) {
+      heartbeatRef.current = setInterval(() => {
+        touchPending(browserPendingStorage(), ownedPendingIds(), Date.now());
+      }, HEARTBEAT_MS);
+    } else if (!owned && heartbeatRef.current !== null) {
+      clearInterval(heartbeatRef.current);
+      heartbeatRef.current = null;
+    }
+  }, [ownedPendingIds]);
+
+  // The server confirmed the delete (or the place was already gone): forget it.
+  const confirmDeleted = useCallback(
+    (id: number) => {
+      removePending(browserPendingStorage(), id);
+      inFlightIdsRef.current.delete(id);
+      syncHeartbeat();
+      setLocations((current) => current.filter((location) => location.id !== id));
+      setPendingDelete((current) => (current?.id === id ? null : current));
+      logInteraction('location_deleted', { locationId: id });
+    },
+    [syncHeartbeat],
+  );
+
+  // The person saw the delete fail and the place is back in the list, so nothing is owed.
+  const failDelete = useCallback(
+    (id: number, err: unknown) => {
+      removePending(browserPendingStorage(), id);
+      inFlightIdsRef.current.delete(id);
+      syncHeartbeat();
+      setError(err);
+      setPendingDelete((current) =>
+        current?.id === id
+          ? { ...current, status: 'failed', message: errorMessage(err, 'Request failed') }
+          : current,
+      );
+      logInteraction('location_delete_failed', {
+        locationId: id,
+        error: errorMessage(err, 'Unknown error'),
+      });
+    },
+    [syncHeartbeat],
+  );
+
   // Sends the delete for the location in its undo window. On failure the location reappears
   // and the toast switches to an error, so nothing is lost silently.
   const commitDelete = useCallback(() => {
@@ -395,25 +490,16 @@ export function StoreProvider({ children }: ProviderProps) {
     if (!entry) return;
     pendingDeleteRef.current = null;
     const { id } = entry;
-    deleteLocation(id)
-      .then(() => {
-        setLocations((current) => current.filter((location) => location.id !== id));
-        setPendingDelete((current) => (current?.id === id ? null : current));
-        logInteraction('location_deleted', { locationId: id });
-      })
-      .catch((err) => {
-        setError(err);
-        setPendingDelete((current) =>
-          current?.id === id
-            ? { ...current, status: 'failed', message: errorMessage(err, 'Request failed') }
-            : current,
-        );
-        logInteraction('location_delete_failed', {
-          locationId: id,
-          error: errorMessage(err, 'Unknown error'),
-        });
-      });
-  }, [clearDeleteTimer]);
+    inFlightIdsRef.current.add(id);
+    syncHeartbeat();
+    deleteLocation(id).then(
+      () => confirmDeleted(id),
+      (err) => {
+        if (isNotFound(err)) confirmDeleted(id);
+        else failDelete(id, err);
+      },
+    );
+  }, [clearDeleteTimer, syncHeartbeat, confirmDeleted, failDelete]);
 
   const startDeleteTimer = useCallback(() => {
     clearDeleteTimer();
@@ -421,7 +507,7 @@ export function StoreProvider({ children }: ProviderProps) {
   }, [clearDeleteTimer, commitDelete]);
 
   const remove = useCallback(
-    (id: number) => {
+    (id: number, options?: { viaKeyboard?: boolean }) => {
       const location = locations.find((l) => l.id === id);
       if (!location) return;
       // Only one delete waits at a time; a second delete sends the first straight away.
@@ -429,22 +515,32 @@ export function StoreProvider({ children }: ProviderProps) {
       setError(null);
       logInteraction('location_delete_clicked', { locationId: id });
       pendingDeleteRef.current = { id, wasSelected: effectiveSelectedId === id };
-      setPendingDelete({ id, name: locationName(location), status: 'pending' });
+      addPending(browserPendingStorage(), id, Date.now());
+      syncHeartbeat();
+      setPendingDelete({
+        id,
+        name: locationName(location),
+        status: 'pending',
+        viaKeyboard: options?.viaKeyboard ?? false,
+      });
       if (effectiveSelectedId === id) setSelectedId(null);
       startDeleteTimer();
     },
-    [locations, effectiveSelectedId, commitDelete, startDeleteTimer],
+    [locations, effectiveSelectedId, commitDelete, startDeleteTimer, syncHeartbeat],
   );
 
   const undoDelete = useCallback(() => {
     const entry = pendingDeleteRef.current;
     clearDeleteTimer();
     pendingDeleteRef.current = null;
+    // Forget the stored delete first, so an Undo pressed just before leaving wins.
+    if (entry) removePending(browserPendingStorage(), entry.id);
+    syncHeartbeat();
     setPendingDelete(null);
     if (!entry) return;
     if (entry.wasSelected) setSelectedId(entry.id);
     logInteraction('location_delete_undone', { locationId: entry.id });
-  }, [clearDeleteTimer]);
+  }, [clearDeleteTimer, syncHeartbeat]);
 
   const dismissDelete = useCallback(() => {
     if (pendingDeleteRef.current) commitDelete();
@@ -460,9 +556,13 @@ export function StoreProvider({ children }: ProviderProps) {
     [clearDeleteTimer, startDeleteTimer],
   );
 
-  // Closing the tab inside the undo window still deletes: the user asked for it.
+  // Leaving inside the undo window still deletes: the user asked for it. The request sent here is
+  // best effort (the offline helper can lose it on a reload), so the stored entries are marked
+  // as left too, and the next start finishes the job (spec 019). Only this page's own entries are
+  // marked: another tab may still be offering Undo for its own.
   useEffect(() => {
     const flush = () => {
+      markLeft(browserPendingStorage(), ownedPendingIds(), Date.now());
       const entry = pendingDeleteRef.current;
       if (!entry) return;
       pendingDeleteRef.current = null;
@@ -473,8 +573,12 @@ export function StoreProvider({ children }: ProviderProps) {
     return () => {
       window.removeEventListener('pagehide', flush);
       clearDeleteTimer();
+      if (heartbeatRef.current !== null) {
+        clearInterval(heartbeatRef.current);
+        heartbeatRef.current = null;
+      }
     };
-  }, [clearDeleteTimer]);
+  }, [clearDeleteTimer, ownedPendingIds]);
 
   // Lightning is island-wide and fetched only on a user action (never on mount); see constitution I.
   const finishLightningTiming = useCallback((drawnAt: number | null, marks?: DrawnMarks) => {
