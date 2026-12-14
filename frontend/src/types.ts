@@ -205,6 +205,11 @@ export interface PendingDelete {
   name: string;
   status: 'pending' | 'failed';
   message?: string;
+  /**
+   * The delete was not started by a mouse, touch or pen press (Enter, Space or screen-reader
+   * activation). Only then does the app's own move of focus to Undo pause the countdown.
+   */
+  viaKeyboard: boolean;
 }
 
 /** A failed refresh in a bulk run, named so the result can say which places missed out. */
@@ -238,7 +243,7 @@ export interface StoreValue {
   /** `source: 'geolocation'` keeps the position out of interaction logs (specs/003 FR-009). */
   create: (payload: CreateLocationPayload, options?: CreateLocationOptions) => Promise<void>;
   /** Hides the location at once and deletes it on the server after the undo window. */
-  remove: (id: number) => void;
+  remove: (id: number, options?: { viaKeyboard?: boolean }) => void;
   undoDelete: () => void;
   dismissDelete: () => void;
   /** Pauses the undo window while the viewer is reading or focused on the toast. */

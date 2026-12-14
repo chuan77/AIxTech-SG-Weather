@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { useStore, useSelectedLocation } from '../state/store';
 import { ClockIcon, LocationIcon, RefreshIcon, ThunderIcon } from './icons';
 import { HourlyStrip } from './HourlyStrip';
 import { TenDayForecast } from './TenDayForecast';
 import { LazyMapCard } from './map/LazyMapCard';
 import { ConditionIcon } from './ConditionIcon';
+import { createPointerTracker } from './deleteToastFocus';
 import { MoreReadingsGrid, OutdoorGrid } from './Tiles';
 import { ThemeSelector } from './ThemeSelector';
 import { outdoorSummaryParts } from './outdoorSummary';
@@ -33,6 +35,7 @@ export function Hero({ now }: HeroProps) {
   const { locations, refresh, refreshingId, refreshError, remove, bulkRefresh, lightning } =
     useStore();
   const selected = useSelectedLocation();
+  const [pointer] = useState(createPointerTracker);
 
   if (!selected) {
     return (
@@ -210,7 +213,10 @@ export function Hero({ now }: HeroProps) {
               places are switched, and still offers Undo. Desktop cards keep their own ×. */}
           <button
             type="button"
-            onClick={() => remove(selected.id)}
+            onPointerDown={(event) => pointer.down(event.pointerType, event.button)}
+            onPointerCancel={pointer.cancel}
+            onPointerLeave={(event) => pointer.leave(event.buttons)}
+            onClick={() => remove(selected.id, { viaKeyboard: pointer.takeViaKeyboard() })}
             className="mb-3 min-h-11 rounded-full px-4 text-xs font-medium text-ink-muted hover:bg-white/10 hover:text-white md:hidden"
           >
             Remove {area} from saved places
