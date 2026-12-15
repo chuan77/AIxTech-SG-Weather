@@ -22,6 +22,8 @@ describe('page routes', () => {
     const { mkdir } = await import('node:fs/promises');
     await mkdir(frontendDist);
     await writeFile(join(frontendDist, 'index.html'), fixture);
+    await mkdir(join(frontendDist, 'assets'));
+    await writeFile(join(frontendDist, 'assets', 'MapCard-new.js'), 'export const MapCard = 1;');
   });
 
   afterEach(() => {
@@ -83,5 +85,28 @@ describe('page routes', () => {
     const response = await request(app).get('/some/deep/path');
     expect(response.text).toContain('<meta name="web-analytics" content="measure" />');
     expect(response.text).not.toContain('speed-insights');
+  });
+
+  // A page left open across a deploy still asks for the old build's chunk names. Answering those
+  // with index.html (200, text/html) made the browser reject the module and the app unmount; a
+  // plain 404 lets the chunk's error boundary show its message instead.
+  it('answers a missing build file with 404, not the page', async () => {
+    const app = await appAt(600);
+    for (const path of ['/assets/MapCard-old.js', '/assets/PaddleCheck-old.js', '/assets/x.css']) {
+      const response = await request(app).get(path);
+      expect(response.status, path).toBe(404);
+      expect(response.headers['content-type'], path).not.toMatch(/text\/html/);
+      expect(response.text, path).not.toContain('<html');
+    }
+  });
+
+  it('still serves build files that exist, and the page for other paths', async () => {
+    const app = await appAt(600);
+    const asset = await request(app).get('/assets/MapCard-new.js');
+    expect(asset.status).toBe(200);
+    expect(asset.headers['content-type']).toMatch(/javascript/);
+    const page = await request(app).get('/assets-guide');
+    expect(page.status).toBe(200);
+    expect(page.headers['content-type']).toMatch(/text\/html/);
   });
 });

@@ -48,7 +48,15 @@ import {
   TEMP_WIND_LEGEND_SEEN_KEY,
   TEMP_WIND_STORAGE_KEY,
 } from '../components/map/tempWindHelpers';
+import {
+  PADDLE_SETTINGS_KEY,
+  parsePaddleSettings,
+  serialisePaddleSettings,
+  type PaddleSettings,
+} from '../components/paddle/paddleSettings';
+import type { RouteId } from '../components/paddle/paddleRoutes';
 import type {
+  AppView,
   BulkRefresh,
   BulkRefreshFailure,
   CreateLocationOptions,
@@ -174,6 +182,35 @@ function writeTempWindLegendSeen(): void {
   }
 }
 
+/** Paddle Check settings (spec 021): this browser only, never sent anywhere. */
+function readPaddleSettings(): PaddleSettings {
+  try {
+    return parsePaddleSettings(window.localStorage.getItem(PADDLE_SETTINGS_KEY));
+  } catch {
+    return parsePaddleSettings(null);
+  }
+}
+
+function writePaddleSettings(settings: PaddleSettings): void {
+  try {
+    window.localStorage.setItem(PADDLE_SETTINGS_KEY, serialisePaddleSettings(settings));
+  } catch {
+    // Storage can be blocked; the settings then only last for this page session.
+  }
+}
+
+/** A copy of a per-route record with one entry set, or removed when `value` is null. */
+function withEntry(
+  record: Partial<Record<RouteId, number>>,
+  routeId: RouteId,
+  value: number | null,
+): Partial<Record<RouteId, number>> {
+  const next = { ...record };
+  if (value === null) delete next[routeId];
+  else next[routeId] = value;
+  return next;
+}
+
 export function StoreProvider({ children }: ProviderProps) {
   const [locations, setLocations] = useState<Location[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -225,6 +262,10 @@ export function StoreProvider({ children }: ProviderProps) {
     outcome: LightningTimingOutcome;
     fallback: ReturnType<typeof setTimeout>;
   } | null>(null);
+  // Paddle Check (spec 021): the main panel's view (not persisted, no URL) and the visitor's
+  // settings, read once from this browser's storage.
+  const [view, setView] = useState<AppView>('weather');
+  const [paddleSettings, setPaddleSettings] = useState<PaddleSettings>(readPaddleSettings);
   const [bulkRefresh, setBulkRefresh] = useState<BulkRefresh | null>(null);
   const bulkRunningRef = useRef(false);
   const bulkStopRef = useRef(false);
@@ -759,6 +800,43 @@ export function StoreProvider({ children }: ProviderProps) {
     if (nextIsAdding) logInteraction('location_form_opened');
   }, []);
 
+  // Choosing a place from the Sidebar or the dock always shows its weather, also from Paddle
+  // Check. Internal selection changes keep using setSelectedId and leave the view alone.
+  const select = useCallback((id: number | null) => {
+    setSelectedId(id);
+    setView('weather');
+  }, []);
+
+  // Paddle settings: each change writes through to this browser's storage (spec 021).
+  const updatePaddle = useCallback((change: (current: PaddleSettings) => PaddleSettings) => {
+    setPaddleSettings((current) => {
+      const next = change(current);
+      writePaddleSettings(next);
+      return next;
+    });
+  }, []);
+
+  const paddle = useMemo(
+    () => ({
+      settings: paddleSettings,
+      setWindLimit: (knots: number) =>
+        updatePaddle((current) => ({ ...current, windLimitKnots: knots })),
+      setShallowLevel: (routeId: RouteId, metres: number | null) =>
+        updatePaddle((current) => ({
+          ...current,
+          shallowLevelM: withEntry(current.shallowLevelM, routeId, metres),
+        })),
+      setLinkedPlace: (routeId: RouteId, locationId: number | null) =>
+        updatePaddle((current) => ({
+          ...current,
+          linkedLocationId: withEntry(current.linkedLocationId, routeId, locationId),
+        })),
+      setLastRoute: (routeId: RouteId) =>
+        updatePaddle((current) => ({ ...current, lastRouteId: routeId })),
+    }),
+    [paddleSettings, updatePaddle],
+  );
+
   const reload = useCallback(async () => {
     const next = await load();
     if (next.length > 0) setSelectedId((current) => current ?? next[0].id);
@@ -777,7 +855,7 @@ export function StoreProvider({ children }: ProviderProps) {
       loadError,
       refreshError,
       pendingDelete,
-      select: setSelectedId,
+      select,
       setAdding,
       create,
       remove,
@@ -816,6 +894,9 @@ export function StoreProvider({ children }: ProviderProps) {
         legendSeen: tempWindLegendSeen,
         markLegendSeen: markTempWindLegendSeen,
       },
+      view,
+      setView,
+      paddle,
     }),
     [
       visibleLocations,
@@ -827,6 +908,7 @@ export function StoreProvider({ children }: ProviderProps) {
       loadError,
       refreshError,
       pendingDelete,
+      select,
       setAdding,
       create,
       remove,
@@ -859,6 +941,8 @@ export function StoreProvider({ children }: ProviderProps) {
       refreshTempWindData,
       tempWindLegendSeen,
       markTempWindLegendSeen,
+      view,
+      paddle,
     ],
   );
 

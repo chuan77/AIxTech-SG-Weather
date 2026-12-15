@@ -6,6 +6,7 @@ import { RefreshAll, bulkRefreshMessage } from './RefreshAll';
 import { RefreshIcon } from './icons';
 import { staleLocationIds } from './freshness';
 import { useNow } from './map/useNow';
+import { LABELS } from './paddle/paddleCopy';
 
 /**
  * Phones only: the two things a thumb does most, switching place and refreshing it, in one bar
@@ -14,7 +15,7 @@ import { useNow } from './map/useNow';
  * Opaque, because it floats over the page (the Opaque Pop-up Rule).
  */
 export function PhoneDock() {
-  const { locations, refresh, refreshingId, bulkRefresh } = useStore();
+  const { locations, refresh, refreshingId, bulkRefresh, view, setView } = useStore();
   const selected = useSelectedLocation();
   const now = useNow(60_000);
   const dockRef = useRef<HTMLElement>(null);
@@ -67,6 +68,15 @@ export function PhoneDock() {
         <div className="min-w-0 flex-1">
           <LocationSwitcher locations={locations} homeId={locations[0]?.id} now={now} />
         </div>
+        {/* Paddle Check (spec 021). With no places there is no dock; the Sidebar's button shows. */}
+        <button
+          type="button"
+          onClick={() => setView('paddle')}
+          aria-pressed={view === 'paddle'}
+          className="flex h-12 shrink-0 items-center whitespace-nowrap rounded-full border border-white/15 bg-white/[0.08] px-3 text-sm font-medium text-white/90 active:bg-white/[0.16] aria-pressed:border-white/40 aria-pressed:bg-white/[0.16]"
+        >
+          {LABELS.entry}
+        </button>
         {selected && (
           <button
             ref={refreshButtonRef}

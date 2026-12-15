@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useStore, useSelectedLocation } from '../state/store';
+import { logInteraction } from '../api';
+import type { Location } from '../types';
 import { ClockIcon, LocationIcon, RefreshIcon, ThunderIcon } from './icons';
 import { HourlyStrip } from './HourlyStrip';
 import { TenDayForecast } from './TenDayForecast';
@@ -14,6 +16,7 @@ import { asSentence, formatTemperature } from './format';
 import { readingFreshness } from './freshness';
 import { formatSgtTime } from './sunTimes';
 import { nearestStrike } from './map/lightningHelpers';
+import { nearbyView } from './nearbyRain';
 import { PrivacyNotice } from './PrivacyNotice';
 import { readAnalyticsMode } from '../analytics/analyticsMode';
 import { readSpeedInsightsMode } from '../analytics/speedInsightsMode';
@@ -25,6 +28,78 @@ const privacy = privacyCopy({
   visits: readAnalyticsMode() !== 'off',
   speed: readSpeedInsightsMode() !== 'off',
 });
+
+/**
+ * "Rain nearby" (spec 020): the answer to "is it raining near here" from the island rain and
+ * lightning the store already holds. Its button is the only thing that loads them; it never turns
+ * a map layer on. All wording comes from `nearbyView`.
+ */
+function NearbyRainLine({
+  location,
+  area,
+  now,
+}: {
+  location: Location;
+  area: string;
+  now: number;
+}) {
+  const { rain, lightning } = useStore();
+  const { latitude, longitude, weather } = location;
+  const view = useMemo(
+    () =>
+      nearbyView({
+        area,
+        latitude,
+        longitude,
+        weather,
+        rain: { status: rain.status, observation: rain.observation },
+        lightning: { status: lightning.status, observation: lightning.observation },
+        now,
+      }),
+    [
+      area,
+      latitude,
+      longitude,
+      weather,
+      rain.status,
+      rain.observation,
+      lightning.status,
+      lightning.observation,
+      now,
+    ],
+  );
+
+  function check() {
+    logInteraction('rain_nearby_checked');
+    void rain.refresh('prompt');
+    void lightning.refresh('prompt');
+  }
+
+  return (
+    <div className="hero-nearby mt-3 flex max-w-xl flex-col items-center gap-2">
+      {view.kind !== 'idle' && (
+        <p className="text-balance text-base leading-snug text-white" aria-live="polite">
+          <span className="font-medium">{view.main}</span>
+          {view.secondary && <span className="block text-sm text-ink-muted">{view.secondary}</span>}
+          {view.lightningNote && (
+            <span className="block text-sm text-ink-muted">{view.lightningNote}</span>
+          )}
+          {view.disclaimer && (
+            <span className="block text-xs text-ink-muted">{view.disclaimer}</span>
+          )}
+        </p>
+      )}
+      <button
+        type="button"
+        onClick={check}
+        disabled={!view.canRecheck}
+        className="inline-flex items-center rounded-full border border-white/15 bg-white/[0.08] px-3 py-1.5 text-xs font-medium pointer-coarse:min-h-11 pointer-coarse:px-4 text-white/85 backdrop-blur-xl hover:bg-white/[0.14] disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {view.button}
+      </button>
+    </div>
+  );
+}
 
 interface HeroProps {
   /** `Layout`'s clock, shared with the sky so the line, strip and sky change together. */
@@ -39,7 +114,11 @@ export function Hero({ now }: HeroProps) {
 
   if (!selected) {
     return (
-      <main id="weather" tabIndex={-1} className="relative flex flex-1 flex-col px-4 py-10 outline-none md:p-10">
+      <main
+        id="weather"
+        tabIndex={-1}
+        className="relative flex flex-1 flex-col px-4 py-10 outline-none md:p-10"
+      >
         <ThemeSelector placement="panel" />
         <div className="flex flex-1 items-center justify-center">
           <div className="text-center">
@@ -79,9 +158,9 @@ export function Hero({ now }: HeroProps) {
       ? `As of ${freshness.when.startsWith('Yesterday') ? 'y' + freshness.when.slice(1) : freshness.when}:`
       : null;
   const failure = refreshError?.id === selected.id && !isRefreshing ? refreshError.message : null;
-  const strike = lightning.enabled
-    ? nearestStrike(lightning.observation, selected.latitude, selected.longitude, now)
-    : null;
+  // Shown whenever lightning data is loaded, including after the map layer is turned off, until
+  // the strikes are an hour old: hiding the marks must not hide a nearby-strike warning (spec 020).
+  const strike = nearestStrike(lightning.observation, selected.latitude, selected.longitude, now);
 
   return (
     <main id="weather" tabIndex={-1} className="relative flex-1 outline-none md:overflow-y-auto">
@@ -146,6 +225,7 @@ export function Hero({ now }: HeroProps) {
               ))}
             </p>
           )}
+          <NearbyRainLine location={selected} area={area} now={now} />
           {/* Still the one display-size number, but second: in Singapore it barely moves. */}
           <div
             className={`hero-temperature mt-4 text-[5rem] leading-none tracking-tight text-white md:text-[5.5rem] ${isStale ? 'hero-temperature--stale' : ''}`}

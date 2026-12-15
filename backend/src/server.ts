@@ -227,6 +227,12 @@ export async function createApp(options: AppOptions = {}) {
           },
         }),
       );
+      // A build file that doesn't exist (a page left open across a deploy asking for an old chunk
+      // name) is a 404, never the page: index.html served as a script fails the import with a
+      // MIME error and no hint, and the 404 lets the chunk's error boundary take over.
+      app.use('/assets', (_request, response) => {
+        response.status(404).type('text/plain').send('Not found');
+      });
       app.get('*', (_request, response) => {
         response.type('html').send(pageFor(indexPages, uptime()));
       });
