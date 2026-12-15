@@ -32,7 +32,7 @@ Pressing never changes `rain.enabled` or `lightning.enabled`, and writes nothing
 | wet | fair / other | "Rain reported {d} away" | "{w} of {n} stations within 3 km · as of {t} · {area}'s forecast is fair" |
 | dry | rain/thunder now or upcoming | "No rain reported within 3 km yet" | "Rain is forecast for {area} · as of {t}" |
 | dry | fair / other | "No rain reported within 3 km" | "as of {t}" |
-| no station | any | "No rain station within 3 km of {area}" | "as of {t}" |
+| no station (none within 3 km, or all of them silent) | any | "No rain station within 3 km of {area}" | "as of {t}" |
 | unavailable, none earlier | any | "Rain data unavailable" | button "Try again" |
 
 Then, on every loaded state:

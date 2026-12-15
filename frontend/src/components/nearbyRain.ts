@@ -10,7 +10,7 @@ import type {
 import { distanceKm } from './nearbySaved';
 import { forecastOutlook } from './forecastTiming';
 import { formatSgtTime } from './sunTimes';
-import { isRainOutOfDate, isWet } from './map/rainHelpers';
+import { isRainOutOfDate, isWet, rainCoverage } from './map/rainHelpers';
 import { LIGHTNING_NEAR_KM, nearestStrike } from './map/lightningHelpers';
 
 /** Stations within this many km of the place count as "near". */
@@ -49,6 +49,7 @@ export function formatNearKm(km: number): string {
 }
 
 export interface NearbyRain {
+  /** Stations within 3 km that gave a reading; silent ones are left out. */
   stationsInRange: number;
   wetInRange: number;
   nearestWetKm: number | null;
@@ -68,6 +69,9 @@ export function nearbyRain(
   for (const reading of observation.stations) {
     const km = distanceKm(latitude, longitude, reading.latitude, reading.longitude);
     if (km > RAIN_NEAR_KM) continue;
+    // A station with no reading says nothing about the weather at the place, so it counts as
+    // neither wet nor dry (the map draws it as "No reading" for the same reason).
+    if (rainCoverage(reading).kind === 'none') continue;
     stationsInRange += 1;
     if (isWet(reading)) {
       wetInRange += 1;

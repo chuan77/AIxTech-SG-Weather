@@ -19,7 +19,7 @@ The rain half, for one place.
 
 | Field | Type | Rule |
 |---|---|---|
-| `stationsInRange` | number | Stations within `RAIN_NEAR_KM` (3 km) of the place |
+| `stationsInRange` | number | Stations within `RAIN_NEAR_KM` (3 km) of the place that gave a reading. A silent station (`rainCoverage` kind `none`: no covered period, or no total) counts as neither wet nor dry and is left out of every count |
 | `wetInRange` | number | Of those, how many pass `isWet` |
 | `nearestWetKm` | number \| null | Distance to the closest wet station in range; null when none is wet |
 | `readingAt` | string \| null | `observation.window_end` |
@@ -33,7 +33,7 @@ A tagged union, so every state has exactly the fields it needs.
 |---|---|---|
 | `idle` | No rain observation loaded and rain status `idle` | Button "Check rain nearby" |
 | `loading` | Rain status `loading` with no earlier rain observation | "Checking rain nearby…" (button disabled). Lightning loading alone never holds back the rain answer (SC-001) |
-| `no-station` | Observation loaded, `stationsInRange === 0` | "No rain station within 3 km of {area}" |
+| `no-station` | Observation loaded, `stationsInRange === 0` (no station within 3 km, or every one there is silent) | "No rain station within 3 km of {area}" |
 | `wet` | `wetInRange > 0` | "Rain reported {distance} away ({wet} of {inRange} stations within 3 km)" |
 | `dry` | `wetInRange === 0`, `stationsInRange > 0` | "No rain reported within 3 km" |
 | `unavailable` | Rain status `unavailable` and no usable observation | "Rain data unavailable" + "Try again" |

@@ -151,14 +151,43 @@ describe('nearbyRain', () => {
     expect(result.outOfDate).toBe(false);
   });
 
-  it('does not count a missing reading or an uncovered period as wet', () => {
+  it('leaves silent stations (no reading, or no covered period) out of every count', () => {
     const result = nearbyRain(
-      rainObs([station('a', 1, null, 0), station('b', 1.5, 2, 0), station('c', 2, 0)]),
+      rainObs([
+        station('silent-null', 1, null, 0),
+        station('silent-period', 1.5, 2, 0),
+        station('silent-total', 1.8, null, 2),
+        station('dry', 2, 0),
+        station('wet', 2.5, 1),
+      ]),
       LAT,
       LNG,
       NOW,
     );
-    expect(result.stationsInRange).toBe(3);
+    expect(result.stationsInRange).toBe(2);
+    expect(result.wetInRange).toBe(1);
+    expect(result.nearestWetKm).toBeCloseTo(2.5, 1);
+  });
+
+  it('still counts a station with a partly covered period', () => {
+    const result = nearbyRain(
+      rainObs([station('a', 1, 0.4, 1), station('b', 2, 0, 2)]),
+      LAT,
+      LNG,
+      NOW,
+    );
+    expect(result.stationsInRange).toBe(2);
+    expect(result.wetInRange).toBe(1);
+  });
+
+  it('has nothing in range when every station near the place is silent', () => {
+    const result = nearbyRain(
+      rainObs([station('a', 1, null, 0), station('b', 1.5, 2, 0)]),
+      LAT,
+      LNG,
+      NOW,
+    );
+    expect(result.stationsInRange).toBe(0);
     expect(result.wetInRange).toBe(0);
     expect(result.nearestWetKm).toBeNull();
   });
@@ -225,6 +254,31 @@ describe('nearbyView: rain', () => {
     expect(v.kind).toBe('no-station');
     expect(v.main).toBe('No rain station within 3 km of Bishan');
     expectNoForbiddenWords(v);
+  });
+
+  it('says there is no station, not that it is dry, when every station within 3 km is silent', () => {
+    const v = loaded(
+      view({
+        rain: rainObs([station('a', 1, null, 0), station('b', 2, 0, 0), station('far', 8, 0)]),
+      }),
+    );
+    expect(v.kind).toBe('no-station');
+    expect(v.main).toBe('No rain station within 3 km of Bishan');
+    expectNoForbiddenWords(v);
+  });
+
+  it('counts only the stations that reported in "x of n stations"', () => {
+    const v = loaded(
+      view({
+        rain: rainObs([
+          station('wet', 1.2, 0.4),
+          station('dry', 2, 0),
+          station('silent', 1, null, 0),
+        ]),
+      }),
+    );
+    expect(v.kind).toBe('wet');
+    expect(v.secondary).toMatch(/^1 of 2 stations within 3 km/);
   });
 
   it('says the rain data is unavailable when nothing loaded, and offers Try again', () => {

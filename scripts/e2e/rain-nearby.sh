@@ -85,18 +85,21 @@ node -e '
 PLACE_LAT=1.335
 PLACE_LNG=103.85
 
-rain_json() { # rain_json <wet|dry|far> [window age in minutes] [stale true|false] [fetched minutes ago]
+rain_json() { # rain_json <wet|dry|far|silent|mixed> [window age in minutes] [stale true|false] [fetched minutes ago]
   node -e '
     const [mode, age = "3", stale = "false", fetched = "3"] = process.argv.slice(1);
     const now = Date.now();
     const lat = (km) => 1.335 + km / 111.195;
     const sgt = (ms) => new Date(ms + 8 * 3600e3).toISOString().slice(0, 19) + "+08:00";
     const end = Math.floor((now - Number(age) * 60e3) / 300e3) * 300e3;
-    const s = (id, km, total_mm) => ({ id, name: id, latitude: lat(km), longitude: 103.85, total_mm, periods_covered: 3 });
+    const s = (id, km, total_mm, periods = 3) => ({ id, name: id, latitude: lat(km), longitude: 103.85, total_mm, periods_covered: periods });
     const stations = {
       wet: [s("W1", 1.2, 0.6), s("W2", 2, 0), s("W3", 2.6, 1.4), s("W4", 9, 3)],
       dry: [s("D1", 1, 0), s("D2", 2.5, 0), s("D3", 9, 3)],
       far: [s("F1", 9, 3), s("F2", 12, 0)],
+      // Stations with no reading say nothing about the place: left out of every count.
+      silent: [s("S1", 1, null, 0), s("S2", 2, 2, 0), s("S3", 9, 3)],
+      mixed: [s("M1", 1.2, 0.6), s("M2", 2, 0), s("M3", 1.5, null, 0), s("M4", 9, 3)],
     }[mode];
     console.log(JSON.stringify({ stations, window_minutes: 15, window_end: sgt(end), window_start: sgt(end - 900e3),
       periods_found: 3, fetched_at: new Date(now - Number(fetched) * 60e3).toISOString(), stale: stale === "true" }));' "$@"
@@ -220,6 +223,17 @@ if want us1; then
   press us1 && wait_line "No rain station"
   assert_clean "us1 no station"
   check "far stub: no station within 3 km of the area" grep -q "No rain station within 3 km of Toa Payoh" <<<"$(line_text)"
+
+  open_app "us1 silent" "$(rain_json silent)" "$(lightning_json none)"
+  press us1 && wait_line "No rain station"
+  assert_clean "us1 silent"
+  check "silent stub: no station, not 'no rain reported'" grep -q "No rain station within 3 km of Toa Payoh" <<<"$(line_text)"
+  check "silent stub: never claims no rain was reported" bash -c '! grep -q "No rain reported" <<<"$1"' _ "$(line_text)"
+
+  open_app "us1 mixed" "$(rain_json mixed)" "$(lightning_json none)"
+  press us1 && wait_line "Rain reported"
+  assert_clean "us1 mixed"
+  check "mixed stub: silent station left out of the count (1 of 2)" grep -q "1 of 2 stations within 3 km" <<<"$(line_text)"
 
   open_app "us1 failure" --abort "$(lightning_json none)"
   press us1 && wait_line "Rain data unavailable"
