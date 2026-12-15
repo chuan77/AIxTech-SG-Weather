@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import type { PaddleSettings } from './components/paddle/paddleSettings';
+import type { RouteId } from './components/paddle/paddleRoutes';
 
 export interface ForecastPeriod {
   label: string;
@@ -260,6 +262,26 @@ export interface StoreValue {
   lightning: LightningState;
   rain: RainState;
   tempWind: TempWindState;
+  /** Which main panel shows: the selected place's weather, or Paddle Check (spec 021). */
+  view: AppView;
+  setView: (view: AppView) => void;
+  paddle: PaddleState;
+}
+
+export type AppView = 'weather' | 'paddle';
+
+/**
+ * One visitor's Paddle Check settings, kept in this browser only (spec 021). Values reaching the
+ * setters are already validated by `paddleSettings.ts`.
+ */
+export interface PaddleState {
+  settings: PaddleSettings;
+  setWindLimit: (knots: number) => void;
+  /** null clears the level ("no limit set"). */
+  setShallowLevel: (routeId: RouteId, metres: number | null) => void;
+  /** null unlinks the route's launch-area place. */
+  setLinkedPlace: (routeId: RouteId, locationId: number | null) => void;
+  setLastRoute: (routeId: RouteId) => void;
 }
 
 export interface ProviderProps {

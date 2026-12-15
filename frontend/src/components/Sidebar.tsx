@@ -7,9 +7,10 @@ import { UseMyLocation } from './UseMyLocation';
 import { InstallHint } from './InstallHint';
 import { useNow } from './map/useNow';
 import { RefreshAll } from './RefreshAll';
+import { LABELS } from './paddle/paddleCopy';
 
 export function Sidebar() {
-  const { locations, isLoading, loadError, reload } = useStore();
+  const { locations, isLoading, loadError, reload, view, setView } = useStore();
   const [query, setQuery] = useState('');
   // One clock for every card, so a reading turns stale on screen without a refresh.
   const now = useNow(60_000);
@@ -50,6 +51,18 @@ export function Sidebar() {
         {/* iPhone/iPad Safari only (spec 014): in the row, so phones see it too. */}
         <InstallHint savedCount={locations.length} />
       </div>
+
+      {/* Paddle Check (spec 021): always here from md up. Phones with places open it from the
+          dock instead; with none there is no dock, so the button shows here (also while places
+          load or after a load error). */}
+      <button
+        type="button"
+        onClick={() => setView('paddle')}
+        aria-pressed={view === 'paddle'}
+        className={`${locations.length === 0 ? 'flex' : 'hidden md:flex'} min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-card border border-white/15 bg-white/[0.07] px-3 py-2.5 text-sm font-medium text-white/85 backdrop-blur-xl hover:bg-white/[0.12] aria-pressed:border-white/40 aria-pressed:bg-white/[0.16]`}
+      >
+        {LABELS.entry}
+      </button>
 
       <RefreshAll placement="sidebar" now={now} />
 
