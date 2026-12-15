@@ -1,10 +1,16 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useStore } from '../../state/store';
+import { ChunkBoundary, retryableLazy } from '../ChunkBoundary';
 import { MapIcon } from '../icons';
 import { TileShell } from '../Tiles';
 
 // Leaflet, react-leaflet and their CSS ship in this chunk, fetched only when the map nears view.
-const MapCard = lazy(() => import('./MapCard').then((module) => ({ default: module.MapCard })));
+const mapCard = retryableLazy(() =>
+  import('./MapCard').then((module) => ({ default: module.MapCard })),
+);
+
+const LOAD_FAILED = 'The map couldn’t load. Check your connection and try again.';
+const RETRY = 'Try again';
 
 /** Start loading this far before the card scrolls into view, so it is usually ready on arrival. */
 const PRELOAD_MARGIN = '600px';
@@ -21,6 +27,26 @@ function MapPlaceholder() {
   );
 }
 
+/** The card when its code can't be fetched: the rest of the page stays as it is. */
+function MapLoadFailed({ onRetry }: { onRetry: () => void }) {
+  return (
+    <TileShell icon={<MapIcon />} title="Map" level={2}>
+      <div className="flex flex-col items-start gap-3">
+        <p role="alert" className="text-sm leading-snug text-white">
+          {LOAD_FAILED}
+        </p>
+        <button
+          type="button"
+          onClick={onRetry}
+          className="min-h-11 rounded-full border border-white/15 bg-white/[0.07] px-3 text-sm font-medium text-white/90 hover:bg-white/[0.12] md:pointer-fine:min-h-9"
+        >
+          {RETRY}
+        </button>
+      </div>
+    </TileShell>
+  );
+}
+
 /**
  * The map sits below the outdoor readings, so a phone glance never needs it. Its code (most of
  * Leaflet) is split out and loaded only when the card comes within {@link PRELOAD_MARGIN} of the
@@ -30,6 +56,10 @@ export function LazyMapCard() {
   const { locations } = useStore();
   const anchorRef = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(() => typeof IntersectionObserver === 'undefined');
+  // The lazy component is kept in state, so it is stable for each attempt.
+  const [attempt, setAttempt] = useState(() => ({ id: 0, View: mapCard.current() }));
+  const { View: MapCard } = attempt;
+  const retry = () => setAttempt((current) => ({ id: current.id + 1, View: mapCard.retry() }));
 
   useEffect(() => {
     if (near) return;
@@ -51,9 +81,12 @@ export function LazyMapCard() {
   return (
     <div ref={anchorRef}>
       {near ? (
-        <Suspense fallback={<MapPlaceholder />}>
-          <MapCard />
-        </Suspense>
+        // Keyed by attempt, so Try again starts a fresh boundary and a fresh import.
+        <ChunkBoundary key={attempt.id} fallback={<MapLoadFailed onRetry={retry} />}>
+          <Suspense fallback={<MapPlaceholder />}>
+            <MapCard />
+          </Suspense>
+        </ChunkBoundary>
       ) : (
         <MapPlaceholder />
       )}
