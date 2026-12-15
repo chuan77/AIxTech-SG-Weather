@@ -9,7 +9,7 @@
 # no tide request exists to stub, and `calls` proves none is made.
 #
 # Usage (from the repo root, after `npm run verify` has built frontend/dist):
-#   scripts/e2e/paddle-check.sh [calls|us1|us2|us3|us4|themes]   # no argument runs everything
+#   scripts/e2e/paddle-check.sh [calls|us1|us2|us3|us4|loadfail|themes]   # no argument runs everything
 #   E2E_THEMES="apple radar" E2E_WIDTHS="375" scripts/e2e/paddle-check.sh themes
 #
 # Starts its own temporary server on a throwaway database and tears it down, with every browser
@@ -276,6 +276,58 @@ if want us2; then
   open_paddle "us2 reload"
   open_limits
   same "and survives a reload" "$(js "document.getElementById('paddle-wind')?.value")" 20
+
+  # Enter saves the limits without leaving the field (the phone keyboard's Go key).
+  js "(() => {
+    const el = document.getElementById('paddle-wind');
+    el.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '22');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()" >/dev/null
+  ab press Enter >/dev/null
+  ab wait 150 >/dev/null
+  assert_clean "us2 Enter"
+  same "Enter in a field saves the limit" "$(js "JSON.parse(localStorage.getItem('weather-starter.paddle.settings')).windLimitKnots")" 22
+  same "focus stays in the field" "$(js "document.activeElement?.id")" paddle-wind
+  check "the form has a visible Save limits button" \
+    test "$(js "(() => { const b = [...document.querySelectorAll('#paddle form button[type=submit]')].find((x) => x.textContent.trim() === 'Save limits'); return Boolean(b && b.getClientRects().length); })()")" = true
+fi
+
+# --- loadfail: the view's code can't be fetched (no signal, or a tab open across a deploy) -
+
+if want loadfail; then
+  echo "Load failure: Paddle Check's chunk can't be fetched"
+  # The blocked chunk logs a failed load, the rejected import and React's report of the error
+  # the boundary caught. Nothing else may appear.
+  LOAD_NOISE='Failed to load resource|net::ERR_FAILED|Failed to fetch dynamically imported module|PaddleCheck-[^ ]*\.js'
+  fresh_start
+  open_app "loadfail" none
+  ab network route "**/PaddleCheck-*.js" --abort >/dev/null
+  js "(() => { const b = $ENTRY; b?.focus(); b?.click(); return Boolean(b); })()" >/dev/null
+  wait_for "document.querySelector('#paddle [role=alert]') !== null" >/dev/null || true
+  E2E_ALLOW_ERRORS="$LOAD_NOISE" assert_clean "loadfail: blocked chunk"
+  check "the page is not blank: the Sidebar stays" test "$(js "document.querySelector('aside') !== null")" = true
+  check "a message says Paddle Check couldn't load" \
+    grep -q "Paddle Check couldn’t load" <<<"$(js "document.querySelector('#paddle [role=alert]')?.textContent ?? ''")"
+  check "Back to weather returns to the weather view" \
+    test "$(js "(() => { const b = [...document.querySelectorAll('#paddle button')].find((x) => x.textContent.trim() === 'Back to weather'); b?.click(); return Boolean(b); })()")" = true
+  ab wait 200 >/dev/null
+  E2E_ALLOW_ERRORS="$LOAD_NOISE" assert_clean "loadfail: back"
+  same "the weather view shows again" "$(js "document.getElementById('paddle') === null && document.getElementById('weather') !== null")" true
+
+  # Signal is back: Try again loads the view without reloading the page.
+  js "(() => { const b = $ENTRY; b?.click(); return Boolean(b); })()" >/dev/null
+  wait_for "document.querySelector('#paddle [role=alert]') !== null" >/dev/null || true
+  E2E_ALLOW_ERRORS="$LOAD_NOISE" assert_clean "loadfail: reopen while blocked"
+  ab network unroute "**/PaddleCheck-*.js" >/dev/null
+  js "window.__noReload = true; 1" >/dev/null
+  check "Try again is offered" \
+    test "$(js "(() => { const b = [...document.querySelectorAll('#paddle button')].find((x) => x.textContent.trim() === 'Try again'); b?.click(); return Boolean(b); })()")" = true
+  wait_for "$VIEW_READY" >/dev/null || true
+  assert_clean "loadfail: try again"
+  same "Try again loads the view" "$(js "$VIEW_READY")" true
+  same "without reloading the page" "$(js "window.__noReload === true")" true
 fi
 
 # --- US3: what the figures come from --------------------------------------------------------

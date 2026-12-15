@@ -81,6 +81,9 @@ export const LABELS = {
   routePicker: 'Route',
   now: 'Now',
   upcoming: 'Upcoming tides',
+  /** The view's code could not be fetched: no signal, or a page left open across a deploy. */
+  loadFailed: 'Paddle Check couldn’t load. Check your connection and try again.',
+  retry: 'Try again',
 } as const;
 
 interface TideEventLike {
@@ -203,6 +206,7 @@ export const LIMIT_LABELS = {
   shallowHint: 'Leave empty for no limit.',
   place: 'Launch-area place for this route',
   none: 'None',
+  save: 'Save limits',
 } as const;
 
 /** Shown instead of the place list when the visitor has no saved places yet. */

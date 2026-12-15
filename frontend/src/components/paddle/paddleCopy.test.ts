@@ -186,6 +186,10 @@ describe('US1: tide for a route', () => {
     expect(LABELS.title).toBe('Paddle Check');
     expect(LABELS.back).toBe('Back to weather');
     expect(LABELS.skipLink).toBe('Skip to Paddle Check');
+    expect(LABELS.loadFailed).toBe(
+      'Paddle Check couldn’t load. Check your connection and try again.',
+    );
+    expect(LABELS.retry).toBe('Try again');
   });
 
   it('never produces a forbidden word', () => {
@@ -289,6 +293,7 @@ describe('US2: flag wording', () => {
     expect(LIMIT_LABELS.shallow).toBe('Shallow-water level for this route (m above LAT)');
     expect(LIMIT_LABELS.place).toBe('Launch-area place for this route');
     expect(LIMIT_LABELS.none).toBe('None');
+    expect(LIMIT_LABELS.save).toBe('Save limits');
     for (const text of Object.values(LIMIT_LABELS)) expectNoForbiddenWords(text);
   });
 });

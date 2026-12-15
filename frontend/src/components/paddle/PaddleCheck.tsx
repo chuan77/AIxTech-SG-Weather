@@ -45,7 +45,8 @@ function placeName(location: Location): string {
 
 /**
  * The visitor's limits for this route (FR-008, FR-012). Each field is checked when the visitor
- * leaves it (or presses Enter); a refused value shows a message and the stored one stays.
+ * leaves it, presses Enter or presses Save limits; a refused value shows a message and the stored
+ * one stays.
  * Keyed by route by its parent, so the drafts start from that route's stored values.
  */
 function LimitsForm({ route }: { route: PaddleRoute }) {
@@ -184,6 +185,14 @@ function LimitsForm({ route }: { route: PaddleRoute }) {
             </select>
           </div>
         )}
+        {/* Also what makes Enter (a phone's Go key) submit: a form with two number fields and
+            no submit button has no implicit submission. */}
+        <button
+          type="submit"
+          className="min-h-11 self-start rounded-full border border-white/15 bg-white/[0.07] px-4 text-sm font-medium text-white/90 hover:bg-white/[0.12] md:pointer-fine:min-h-9"
+        >
+          {LIMIT_LABELS.save}
+        </button>
       </form>
     </details>
   );
