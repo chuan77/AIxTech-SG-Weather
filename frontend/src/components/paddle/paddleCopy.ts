@@ -84,6 +84,10 @@ export const LABELS = {
   /** The view's code could not be fetched: no signal, or a page left open across a deploy. */
   loadFailed: 'Paddle Check couldn’t load. Check your connection and try again.',
   retry: 'Try again',
+  /** A retry failed while online: a page left open across a deploy; only a reload fixes it. */
+  reloadNeeded:
+    'Paddle Check couldn’t load. Reload the page to get the latest version. You’ll return to the weather view.',
+  reload: 'Reload page',
 } as const;
 
 interface TideEventLike {
@@ -186,7 +190,9 @@ export function flagText(flag: HazardFlag): string {
     case 'thundery': {
       const { reason } = flag;
       if (!raised) return `${name}: Below your limit, forecast ${reason.forecast}`;
-      return reason.period ? `Thundery showers forecast, ${reason.period}` : 'Thundery showers forecast';
+      return reason.period
+        ? `Thundery showers forecast, ${reason.period}`
+        : 'Thundery showers forecast';
     }
   }
 }
@@ -227,10 +233,7 @@ function signedMetres(value: number): string {
   return value < 0 ? `−${Math.abs(value).toFixed(2)} m` : `+${value.toFixed(2)} m`;
 }
 
-function parts(
-  values: { high: number; low: number },
-  format: (value: number) => string,
-): string[] {
+function parts(values: { high: number; low: number }, format: (value: number) => string): string[] {
   return (['high', 'low'] as const)
     .filter((key) => values[key] !== 0)
     .map((key) => `${format(values[key])} (${key}s)`);

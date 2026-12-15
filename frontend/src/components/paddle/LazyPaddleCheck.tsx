@@ -1,6 +1,7 @@
 import { Suspense, useState, type ReactNode } from 'react';
 import { useStore } from '../../state/store';
 import { ChunkBoundary, retryableLazy } from '../ChunkBoundary';
+import { needsReload } from '../chunkRetry';
 import { LABELS } from './paddleCopy';
 
 // The tide calculator (@neaps/tide-predictor), the bundled gauge constants (tideStations.json)
@@ -34,14 +35,20 @@ export function LazyPaddleCheck({ now }: { now: number }) {
   const { View: PaddleCheck } = attempt;
   const retry = () => setAttempt((current) => ({ id: current.id + 1, View: paddleView.retry() }));
 
+  // attempt.id counts the retries pressed, so past the first a retry has already failed.
+  const reload = needsReload(attempt.id, navigator.onLine);
   const failed = (
     <PaddlePlaceholder>
       <p role="alert" className="text-sm leading-snug text-white">
-        {LABELS.loadFailed}
+        {reload ? LABELS.reloadNeeded : LABELS.loadFailed}
       </p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={retry} className={BUTTON}>
-          {LABELS.retry}
+        <button
+          type="button"
+          onClick={reload ? () => window.location.reload() : retry}
+          className={BUTTON}
+        >
+          {reload ? LABELS.reload : LABELS.retry}
         </button>
         <button type="button" onClick={() => setView('weather')} className={BUTTON}>
           {LABELS.back}

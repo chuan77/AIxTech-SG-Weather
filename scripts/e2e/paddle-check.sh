@@ -316,13 +316,35 @@ if want loadfail; then
   E2E_ALLOW_ERRORS="$LOAD_NOISE" assert_clean "loadfail: back"
   same "the weather view shows again" "$(js "document.getElementById('paddle') === null && document.getElementById('weather') !== null")" true
 
-  # Signal is back: Try again loads the view without reloading the page.
+  # Still blocked after Try again (a deploy removed the chunk, so the same name is asked for
+  # again): the message turns to "Reload page", and Try again is no longer offered.
   js "(() => { const b = $ENTRY; b?.click(); return Boolean(b); })()" >/dev/null
   wait_for "document.querySelector('#paddle [role=alert]') !== null" >/dev/null || true
   E2E_ALLOW_ERRORS="$LOAD_NOISE" assert_clean "loadfail: reopen while blocked"
+  js "(() => { const b = [...document.querySelectorAll('#paddle button')].find((x) => x.textContent.trim() === 'Try again'); b?.click(); return Boolean(b); })()" >/dev/null
+  wait_for "/Reload the page/.test(document.querySelector('#paddle [role=alert]')?.textContent ?? '')" >/dev/null || true
+  E2E_ALLOW_ERRORS="$LOAD_NOISE" assert_clean "loadfail: retry while blocked"
+  check "a failed retry says to reload the page" \
+    grep -q "Reload the page" <<<"$(js "document.querySelector('#paddle [role=alert]')?.textContent ?? ''")"
+  same "Try again is no longer offered" \
+    "$(js "[...document.querySelectorAll('#paddle button')].some((x) => x.textContent.trim() === 'Try again')")" false
+  js "window.__noReload = true; 1" >/dev/null
+  ab network unroute "**/PaddleCheck-*.js" >/dev/null
+  check "Reload page is offered" \
+    test "$(js "(() => { const b = [...document.querySelectorAll('#paddle button')].find((x) => x.textContent.trim() === 'Reload page'); b?.click(); return Boolean(b); })()")" = true
+  wait_for "document.querySelector('aside') !== null && window.__noReload !== true" >/dev/null || true
+  assert_clean "loadfail: reload"
+  same "the page really reloaded" "$(js "window.__noReload !== true")" true
+  same "and the app is up on the weather view" "$(js "document.getElementById('weather') !== null")" true
+
+  # No signal that comes back: Try again loads the view without reloading the page.
+  ab network route "**/PaddleCheck-*.js" --abort >/dev/null
+  js "(() => { const b = $ENTRY; b?.click(); return Boolean(b); })()" >/dev/null
+  wait_for "document.querySelector('#paddle [role=alert]') !== null" >/dev/null || true
+  E2E_ALLOW_ERRORS="$LOAD_NOISE" assert_clean "loadfail: blocked again"
   ab network unroute "**/PaddleCheck-*.js" >/dev/null
   js "window.__noReload = true; 1" >/dev/null
-  check "Try again is offered" \
+  check "Try again is offered on the first failure" \
     test "$(js "(() => { const b = [...document.querySelectorAll('#paddle button')].find((x) => x.textContent.trim() === 'Try again'); b?.click(); return Boolean(b); })()")" = true
   wait_for "$VIEW_READY" >/dev/null || true
   assert_clean "loadfail: try again"

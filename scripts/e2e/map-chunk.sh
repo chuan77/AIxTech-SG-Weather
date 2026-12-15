@@ -98,6 +98,32 @@ same "the map loads" "$(js "document.querySelector('.leaflet-container') !== nul
 same "the message is gone" "$(js "Boolean($ALERT)")" false
 same "without reloading the page" "$(js "window.__noReload === true")" true
 
+echo "Still blocked after Try again (a deploy removed the chunk): reload the page"
+ab network route "**/MapCard-*.js" --abort >/dev/null
+ab open "$BASE_URL" >/dev/null
+wait_for "document.getElementById('weather') !== null" >/dev/null || true
+js "window.scrollTo(0, document.documentElement.scrollHeight); 1" >/dev/null
+wait_for "Boolean($ALERT)" >/dev/null || true
+E2E_ALLOW_ERRORS="$LOAD_NOISE" assert_clean "blocked again"
+js "(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Try again'); b?.click(); return Boolean(b); })()" >/dev/null
+wait_for "/Reload the page/.test(document.querySelector('[role=alert]')?.textContent ?? '')" >/dev/null || true
+E2E_ALLOW_ERRORS="$LOAD_NOISE" assert_clean "retry while blocked"
+same "a failed retry says to reload the page" \
+  "$(js "/Reload the page/.test(document.querySelector('[role=alert]')?.textContent ?? '')")" true
+same "Try again is no longer offered" \
+  "$(js "[...document.querySelectorAll('button')].some((x) => x.textContent.trim() === 'Try again')")" false
+js "window.__noReload = true; 1" >/dev/null
+ab network unroute "**/MapCard-*.js" >/dev/null
+same "Reload page is offered" \
+  "$(js "(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Reload page'); b?.click(); return Boolean(b); })()")" true
+wait_for "document.getElementById('weather') !== null && window.__noReload !== true" >/dev/null || true
+assert_clean "reload"
+same "the page really reloaded" "$(js "window.__noReload !== true")" true
+js "window.scrollTo(0, document.documentElement.scrollHeight); 1" >/dev/null
+wait_for "document.querySelector('.leaflet-container') !== null" >/dev/null || true
+assert_clean "map after reload"
+same "and the map loads" "$(js "document.querySelector('.leaflet-container') !== null")" true
+
 assert_clean "end of run"
 echo
 echo "Passed: $PASSED  Failed: $FAILED"

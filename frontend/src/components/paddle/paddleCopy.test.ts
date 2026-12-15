@@ -190,6 +190,10 @@ describe('US1: tide for a route', () => {
       'Paddle Check couldn’t load. Check your connection and try again.',
     );
     expect(LABELS.retry).toBe('Try again');
+    expect(LABELS.reloadNeeded).toBe(
+      'Paddle Check couldn’t load. Reload the page to get the latest version. You’ll return to the weather view.',
+    );
+    expect(LABELS.reload).toBe('Reload page');
   });
 
   it('never produces a forbidden word', () => {

@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useStore } from '../../state/store';
 import { ChunkBoundary, retryableLazy } from '../ChunkBoundary';
+import { needsReload } from '../chunkRetry';
 import { MapIcon } from '../icons';
 import { TileShell } from '../Tiles';
 
@@ -11,6 +12,8 @@ const mapCard = retryableLazy(() =>
 
 const LOAD_FAILED = 'The map couldn’t load. Check your connection and try again.';
 const RETRY = 'Try again';
+const RELOAD_NEEDED = 'The map couldn’t load. Reload the page to get the latest version.';
+const RELOAD = 'Reload page';
 
 /** Start loading this far before the card scrolls into view, so it is usually ready on arrival. */
 const PRELOAD_MARGIN = '600px';
@@ -28,19 +31,21 @@ function MapPlaceholder() {
 }
 
 /** The card when its code can't be fetched: the rest of the page stays as it is. */
-function MapLoadFailed({ onRetry }: { onRetry: () => void }) {
+function MapLoadFailed({ onRetry, retries }: { onRetry: () => void; retries: number }) {
+  // A retry that failed while online means a stale page (a deploy removed the chunk): reload.
+  const reload = needsReload(retries, navigator.onLine);
   return (
     <TileShell icon={<MapIcon />} title="Map" level={2}>
       <div className="flex flex-col items-start gap-3">
         <p role="alert" className="text-sm leading-snug text-white">
-          {LOAD_FAILED}
+          {reload ? RELOAD_NEEDED : LOAD_FAILED}
         </p>
         <button
           type="button"
-          onClick={onRetry}
+          onClick={reload ? () => window.location.reload() : onRetry}
           className="min-h-11 rounded-full border border-white/15 bg-white/[0.07] px-3 text-sm font-medium text-white/90 hover:bg-white/[0.12] md:pointer-fine:min-h-9"
         >
-          {RETRY}
+          {reload ? RELOAD : RETRY}
         </button>
       </div>
     </TileShell>
@@ -82,7 +87,10 @@ export function LazyMapCard() {
     <div ref={anchorRef}>
       {near ? (
         // Keyed by attempt, so Try again starts a fresh boundary and a fresh import.
-        <ChunkBoundary key={attempt.id} fallback={<MapLoadFailed onRetry={retry} />}>
+        <ChunkBoundary
+          key={attempt.id}
+          fallback={<MapLoadFailed onRetry={retry} retries={attempt.id} />}
+        >
           <Suspense fallback={<MapPlaceholder />}>
             <MapCard />
           </Suspense>
