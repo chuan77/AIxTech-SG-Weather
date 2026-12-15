@@ -1,7 +1,9 @@
 {
   "detector": {
     "ignoreRules": [],
-    "ignoreFiles": [],
+    "ignoreFiles": [
+      "e2e-artifacts/temp-wind-mockup/template.html"
+    ],
     "ignoreValues": [
       {
         "rule": "codex-grid-background",
