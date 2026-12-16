@@ -2,7 +2,7 @@
 
 - **Slug**: kayak-tide-conditions
 - **Decided**: 2026-12-15 (replaces the earlier same-day needs-clarification verdict, summarised under "History" below)
-- **Verdict**: go (Option B, personal paddle check for two routes)
+- **Verdict**: go (Option B, paddle check, amended 2026-12-15: three routes, open to every visitor; see the amendments under "Handoff")
 - **Artifacts reviewed**: intake.md | research.md (including addenda a–c) | problem.md (including Owner Decisions) | concept.md
 
 ## Scorecard
@@ -14,7 +14,7 @@
 | Value vs. inaction | adequate | Doing nothing works (tide-forecast.com plus Windy/Windfinder). The gain is one view per route with the owner's own hazard flags, which fits a small appetite (problem.md "Cost of Inaction") |
 | Feasibility / appetite | adequate | One source covers both stations as parseable HTML with 30 days ahead, so Option B fits its small appetite (concept.md). No OCR, no harmonic modelling and no new data.gov.sg calls are needed. Effort goes into a fault-tolerant refresh (every 2–4 weeks) and keeping the view owner-only |
 | Strategic fit | adequate | Fits the owner's "beyond weather" openness (memory `beyond-weather-scope`). It reuses wind and forecast data already in snapshots. Two open points go to the spec: whether a scraped tide file falls under Principle I or needs a small amendment, and how to keep an owner-only view within Principle II |
-| Risk posture | adequate | The highest-risk element, the current-strength label, is cut (owner told why, 2026-12-15). Personal-only, non-commercial use and labelling as estimates limit liability. **The data-rights risk is accepted, not removed:** tide-forecast.com terms allow extracts "for your personal reference" and forbid commercial use without a licence. An automated, owner-only, credited, low-frequency scrape is the closest fit but is not clearly covered. The mitigation is to keep it owner-only and credited, ask the site for permission, and get a licence before any public use. Scraper fragility is handled by keeping the last good data |
+| Risk posture | adequate | The highest-risk element, the current-strength label, is cut (owner told why, 2026-12-15). *(Original rating, 2026-12-15 morning. Superseded: the view is now open to every visitor and the source is CC BY 4.0 TICON-4 data, so the scraping and terms risk below no longer applies. The remaining risk is public safety, handled in the spec by disclaimer-first framing.)* Personal-only, non-commercial use and labelling as estimates limit liability. **The data-rights risk is accepted, not removed:** tide-forecast.com terms allow extracts "for your personal reference" and forbid commercial use without a licence. An automated, owner-only, credited, low-frequency scrape is the closest fit but is not clearly covered. The mitigation is to keep it owner-only and credited, ask the site for permission, and get a licence before any public use. Scraper fragility is handled by keeping the last good data |
 
 ## Verdict & Rationale
 
@@ -22,7 +22,7 @@
 
 The verdict carries two conditions the spec must honour:
 
-1. **The view stays owner-only, non-commercial and credited** until permission or a licence is obtained.
+1. ~~**The view stays owner-only, non-commercial and credited** until permission or a licence is obtained.~~ **Dropped 2026-12-15 (owner decision): the view is open to every visitor.** Credit stays. The data-rights concern behind it no longer applies; see the third amendment under "Handoff".
 2. **The north-east route's accuracy is treated as unproven.** Metric M2 must check Sembawang against what the owner sees at Pasir Ris/Ubin, given the roughly one-hour low-water disagreement with the Pasir Ris model.
 
 ## If needs-clarification
@@ -49,10 +49,12 @@ Not applicable.
 >
 > Risk posture would now rate **weak** on data rights until permission is obtained. The owner has knowingly accepted that risk.
 >
+> **Amended a third time 2026-12-15, owner decision during planning (`specs/021-paddle-tide-check`, spec Assumptions "Source"): the source is no longer tideschart.com.** Tides are calculated in the app from TICON-4 harmonic constants (CC BY 4.0, which permits commercial use with credit) through the MIT-licensed `@neaps/tide-database` and `@neaps/tide-predictor`. No third-party site's content is republished, so the data-rights risk in amendment 2 is **removed**, not accepted, and the "weak" risk rating above no longer applies. Credit to TICON-4 is required on every route. The routes, the three flags and the open-to-all decision stand. Pasir Ris uses the Johor Baharu gauge, so its accuracy is still an M2 check. Where the spec and the Chosen approach below disagree on source, scraping or refresh, the spec wins.
+>
 > Scorecard impact of the source change: none. Feasibility stays adequate. Evidence for the Pasir Ris Beach location is weaker than its name suggests, and that is carried as an M2 check.
 
 - **Problem**: before launching from Punggol/Pasir Ris to Ubin or from Sentosa to the Southern Islands, the owner has to piece together tide, wind and storm risk from separate sources that are not tailored to either stretch of water.
-- **Chosen approach**: Option B, a personal "Paddle check" view for two fixed routes.
+- **Chosen approach**: Option B, a "Paddle check" view for fixed routes. *(Original text below, from before the 2026-12-15 amendments: now three routes, open to every visitor, and tides calculated from TICON-4 rather than scraped. The spec holds the current detail.)*
   - **Stations**: north-east uses tide-forecast.com **Sembawang**; south uses tide-forecast.com **Singapore (Victoria Dock)**.
   - **Per route**: the next highs and lows; rising or falling now; estimated current height; time to the next turn; plus the wind and 2-hour forecast the app already holds for nearby saved places. Optionally a "water level changing fast/slow" indicator, which must never be labelled as current.
   - **Flags**: shallow water, wind and thundery showers, each against an owner-set threshold. The shallow-water threshold is in **MLLW**, the source's reference level.
@@ -60,13 +62,13 @@ Not applicable.
   - **Labelling**: everything is labelled as an estimate, not navigation advice, and credited "Powered by Tide-Forecast.com".
 - **In scope**:
   - the two routes;
-  - owner-only visibility;
+  - visibility to every visitor (amended 2026-12-15; was owner-only);
   - tide from tide-forecast.com plus wind and forecast data already in snapshots;
   - three threshold flags;
   - a scheduled, fault-tolerant refresh.
 - **Out of scope**:
   - current-strength, current-direction, slack-water or chop labels;
-  - public visibility;
+  - accounts or per-user sign-in (settings use the anonymous per-browser visitor model);
   - other spots;
   - navigation or permitted-area guidance, or "safe to paddle" verdicts;
   - new data.gov.sg calls or a new island-wide live layer;
@@ -84,9 +86,9 @@ Not applicable.
   - The M1 baseline count.
   - How well land wind stations reflect wind on the water near each launch area.
   - Whether a scraped tide file needs a Principle I amendment.
-  - How to keep the view owner-only in the public app within Principle II, without accounts.
+  - ~~How to keep the view owner-only in the public app within Principle II, without accounts.~~ Moot: open to every visitor (2026-12-15).
   - Where the scheduled refresh runs (GitHub Actions, as the taxi study did, or Vercel Schedules), and how a failure is noticed.
-  - Whether to ask tide-forecast.com for permission now. Their reply could remove the remaining terms risk.
+  - ~~Whether to ask tide-forecast.com for permission now.~~ Moot: the source is now TICON-4 (CC BY 4.0), so no permission is needed.
   - The exact scraping cadence and polite request behaviour (low frequency, identified client, no parallel hits).
 
 ## History

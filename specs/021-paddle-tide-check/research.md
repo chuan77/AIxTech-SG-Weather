@@ -109,6 +109,15 @@ Both are in the quality-accepted set, chart datum LAT, `disclaimers: "No obvious
 - TICON constants are fixed fits to historical records and don't go stale on a timescale that matters here.
 - Victoria Dock's record years (1972–1981) are documented here in case the owner's Sentosa observations (SC-002) fit it better. Switching would be a one-line route change.
 
+**Record age review (owner question, 2026-12-16).** The Johor Baharu record ends in 2013. Is there anything newer? **Decision: keep the current data.**
+- **No newer release.** TICON-4 (2025) is the latest TICON; there is no TICON-5. `@neaps/tide-database` 0.10.20260924 is still the newest on npm.
+- **No newer Johor Baharu data.** UHSLC's hourly record for station 321A (Malaysia's survey department) spans 18 Dec 1983 to 28 Dec 2013 ([qa321a.dmt](https://uhslc.soest.hawaii.edu/rqds/pacific/doc/qa321a.dmt), updated 2015). TICON's 19-year fit ends where the data does.
+- **No better gauge in the database.** Within 60 km of Singapore it holds only Johor Baharu, Tanjong Pagar (two records), Keppel Harbour (1981–1990), Victoria Dock (1972–1981) and Kukup (2004–2023). Kukup is on the Strait of Malacca side, so it is a different water body. There is no Sembawang or Tanjong Changi gauge.
+- **Sembawang elsewhere.** PSMSL station 724 runs to 2022, but only as monthly means, which give no tide times. Its "hourly" link points to UHSLC 321, the Johor Baharu record.
+- **Newer Tanjong Pagar record, not adopted.** `tanjong_pagar-699a-sgp-uhslc_rq` (2004–2023) gives 03:03 2.85 · 08:21 1.91 · 14:12 3.05 · 21:00 0.95 for 15 Dec 2026. That is within 1 minute and 0.01 m of the bundled `_fd` record (R4), so switching would change nothing a paddler sees.
+- **Why age alone doesn't matter.** Harmonic constants change only when the coastline or seabed does. The open risk is Johor Strait reclamation since 2013, which this research has not measured. On 15 Dec 2026, Johor Baharu agreed with tide-forecast's Sembawang (an independent source) within about 15 minutes (R4).
+- **Newer official figures** exist only in MPA's annual Singapore Tide Tables (Sembawang and Tanjong Changi, the better match for Pasir Ris–Ubin). Their reuse terms are unclear (assessment research), so they serve as a manual cross-check alongside the owner's on-water offsets (SC-002), not as a data source.
+
 ## R7. Where visitor settings live: the browser's localStorage, not the server
 
 **Decision.**
